@@ -3,6 +3,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
 from pathlib import Path
 from uuid import uuid4
+from datetime import datetime
 import asyncio
 import logging
 import sys
@@ -99,6 +100,10 @@ class GameSession:
     Gestisce una sessione di gioco per una connessione WebSocket.
     Mantiene lo stato del campo di battaglia e i generatori di istruzioni per i due giocatori.
     """
+    # P1 — replay JSON: numero massimo di tick registrati per partita.
+    # 2000 tick ≈ 100 secondi di gioco a 20 FPS: più di quanto serva in aula.
+    MAX_REPLAY_TICKS = 2000
+
     def __init__(self):
         """
         Inizializza una nuova sessione con un campo di battaglia vuoto e l'interprete condiviso.
@@ -111,6 +116,12 @@ class GameSession:
         self.running = False
         self.run_task = None  # Track the running task
         self._logged_errors = set()  # log una tantum per tipo di errore (niente spam nel loop 20 FPS)
+        # P1 — replay JSON: un record per tick (eventi + stato dei tank),
+        # azzerato a ogni nuova partita (load_code).
+        self.replay_ticks = []
+        self.replay_dropped = 0   # tick non registrati per vượtato MAX_REPLAY_TICKS
+        self.last_code_a = ""
+        self.last_code_b = ""
         
     def _load_player(self, player, code):
         """
@@ -179,6 +190,12 @@ class GameSession:
             if err:
                 await websocket.send_json(err)
         self.battlefield.resetStage()
+        # P1 — nuova partita: il replay riparte da zero e conserva i sorgenti
+        # caricati (utili per il download JSON del replay).
+        self.replay_ticks = []
+        self.replay_dropped = 0
+        self.last_code_a = code_a if isinstance(code_a, str) else ""
+        self.last_code_b = code_b if isinstance(code_b, str) else ""
         self.running = True
 
     async def step(self, websocket: WebSocket):
@@ -217,8 +234,41 @@ class GameSession:
         self.battlefield.update_logic()
         
         state = self.battlefield.get_state()
-        await websocket.send_json({"type": "update", "state": state})
+        # P2 — theater mode: includi la riga corrente di ogni programma
+        # così il frontend può evidenziarla nell'editor.
+        cur_lines = self.interpreter.current_line
+        await websocket.send_json({
+            "type": "update",
+            "state": state,
+            "lines": {"A": cur_lines.get(0), "B": cur_lines.get(1)},
+        })
+        # P1 — registra il tick per il replay JSON (snapshot leggero).
+        if len(self.replay_ticks) < self.MAX_REPLAY_TICKS:
+            self.replay_ticks.append(self._record_tick(state))
+        else:
+            self.replay_dropped += 1
         self.battlefield.clear_events()
+
+    def _record_tick(self, state):
+        """
+        P1 — costruisce il record di un tick per il replay JSON.
+        Snapshot leggero: posizioni/HP dei tank, eventi del tick e riga
+        corrente di ciascun programma (P2 — theater mode).
+        """
+        lines = self.interpreter.current_line
+        return {
+            "tick": len(self.replay_ticks) + 1,
+            "events": state["events"],  # già una copia indipendente per get_state()
+            "a": {
+                "x": state["lbeingA"]["x"], "y": state["lbeingA"]["y"],
+                "alive": state["lbeingA"]["alive"], "hp": state["lbeingA"]["hp"],
+            },
+            "b": {
+                "x": state["lbeingB"]["x"], "y": state["lbeingB"]["y"],
+                "alive": state["lbeingB"]["alive"], "hp": state["lbeingB"]["hp"],
+            },
+            "lines": {"A": lines.get(0), "B": lines.get(1)},
+        }
 
     async def _handle_runtime_error(self, player, error, websocket):
         """
@@ -304,6 +354,16 @@ async def websocket_endpoint(websocket: WebSocket):
                     pass
                 else:
                     await session.step(websocket)
+
+            elif action == 'replay':
+                # P1 — invia i tick registrati come replay scaricabile (JSON).
+                await websocket.send_json({
+                    "type": "replay",
+                    "ticks": session.replay_ticks,
+                    "dropped": session.replay_dropped,
+                    "code_a": session.last_code_a,
+                    "code_b": session.last_code_b,
+                })
 
             elif action is None:
                 logger.warning("[sessione %s] messaggio senza 'action' ignorato", session.session_id)

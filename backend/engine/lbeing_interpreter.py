@@ -114,6 +114,10 @@ class LBeingInterpreter(Interpreter):
                 self.grammar = f.read()
         self.parser = Lark(self.grammar, start='start', parser='lalr')
         self._ast_cache = OrderedDict()
+        # Riga sorgente (1-based) dell'istruzione in esecuzione per ogni LBeing,
+        # aggiornata durante la generazione pigra delle azioni (modalità spia/theater).
+        # Chiave: lbeing_idx (0 o 1).
+        self.current_line = {}
 
     def parse(self, program_text):
         """
@@ -184,7 +188,19 @@ class LBeingInterpreter(Interpreter):
             generator: un generatore che produce azioni da eseguire, una per passo.
         """
         tree = self._parse_cached(program_text)
+        self.current_line[lbeing_idx] = None  # reset all'inizio di ogni nuova partita
         return self._run_program(tree, battlefield, lbeing_idx)
+
+    def _note_line(self, tree, lbeing_idx):
+        """
+        Registra la riga sorgente dell'istruzione appena visitata (P2 theater).
+        Ogni albero di comando ha la keyword Token come primo figlio: da lì
+        estrapoliamo .line (1-based, come la vedrà l'editor del frontend).
+        """
+        if tree.children:
+            line = getattr(tree.children[0], "line", None)
+            if line is not None:
+                self.current_line[lbeing_idx] = line
 
     def _run_program(self, tree, battlefield, lbeing_idx):
         """Loop infinito del programma (come da specifica originale)"""
@@ -211,7 +227,9 @@ class LBeingInterpreter(Interpreter):
             yield from self._visit_generator(tree.children[0], battlefield, lbeing_idx)
             
         elif tree.data == 'move_cmd':
-            arg_token = tree.children[0]
+            # children = [Token(MOVE_KW), Token(NUMBER | RND)]
+            self._note_line(tree, lbeing_idx)
+            arg_token = tree.children[1]
             arg = arg_token.value
             if arg.lower() == "rnd":
                 def action_rnd():
@@ -231,7 +249,9 @@ class LBeingInterpreter(Interpreter):
                     yield action_move
 
         elif tree.data == 'turn_cmd':
-            node = tree.children[0]
+            # children = [Token(TURN_KW), Tree(direction) | Token(RND)]
+            self._note_line(tree, lbeing_idx)
+            node = tree.children[1]
             
             # Check if it's RND token
             if hasattr(node, 'type') and node.type == 'RND':
@@ -251,14 +271,18 @@ class LBeingInterpreter(Interpreter):
                  yield action_turn
 
         elif tree.data == 'fire_cmd':
+            # children = [Token(FIRE_KW)]: la keyword dà la posizione della riga
+            self._note_line(tree, lbeing_idx)
             def action_fire():
                 battlefield.fireBullet(lbeing_idx)
             yield action_fire
 
         elif tree.data == 'repeat_loop':
-            count_token = tree.children[0]
+            # children = [Token(REPEAT_KW), Token(NUMBER), instruction+, Token(ENDREPEAT_KW)]
+            self._note_line(tree, lbeing_idx)
+            count_token = tree.children[1]
             count = self._capped_repeat_count(int(count_token.value))
-            instructions = tree.children[1:]
+            instructions = tree.children[2:-1]
             
             for _ in range(count):
                 for instr in instructions:

@@ -182,6 +182,12 @@ h1 {
     background: rgba(244, 67, 54, 0.25) !important;
 }
 
+/* Riga in esecuzione (theater mode, P2): evidenziata dal messaggio 'update' del server */
+.CodeMirror .lbeing-exec-line {
+    background: rgba(255, 235, 59, 0.18) !important;
+    box-shadow: inset 3px 0 0 #ffeb3b;
+}
+
 /* Riga pulsanti "Esempi" preconfezionati */
 .examples-row {
     display: flex;

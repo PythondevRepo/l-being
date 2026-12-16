@@ -64,6 +64,7 @@ const errorB = document.getElementById('error-b');
 const hpTextA = document.getElementById('hp-text-a');
 const hpTextB = document.getElementById('hp-text-b');
 const battleLog = document.getElementById('battle-log');
+const replayBtn = document.getElementById('btn-replay');
 
 let currentTurn = 0;
 let isRunning = false; // True se la simulazione è in esecuzione
@@ -173,6 +174,72 @@ function renderValidation(player, result) {
     }
     panel.textContent = text;
     panel.classList.remove('hidden');
+}
+
+// --- P2: Theater mode — evidenziazione della riga in esecuzione --------------------------
+
+// Indice dell'ultima riga evidenziata per player (null = nessuna).
+// Si aggiorna solo al cambiare riga: niente addLineClass/removeLineClass inutili a 20 FPS.
+const execLineMarkers = { A: null, B: null };
+
+function setExecLine(player, line) {
+    const editor = (player === 'A') ? editorA : editorB;
+    const prev = execLineMarkers[player];
+    if (prev !== null) {
+        editor.removeLineClass(prev, 'background', 'lbeing-exec-line');
+        execLineMarkers[player] = null;
+    }
+    if (line !== null && line !== undefined) {
+        const idx = Math.max(0, line - 1); // Token.line è 1-based, CodeMirror 0-based
+        editor.addLineClass(idx, 'background', 'lbeing-exec-line');
+        execLineMarkers[player] = idx;
+    }
+}
+
+function highlightExecLines(lines) {
+    if (!lines) return;
+    setExecLine('A', lines.A);
+    setExecLine('B', lines.B);
+}
+
+function clearExecLines() {
+    setExecLine('A', null);
+    setExecLine('B', null);
+}
+
+// --- P1: Replay JSON — richiesta e download della partita registrata --------------------
+
+function requestReplay() {
+    if (!isConnected || !ws) {
+        alert('Non connesso al server.');
+        return;
+    }
+    ws.send(JSON.stringify({ action: 'replay' }));
+}
+
+function downloadReplay(data) {
+    const ticks = data.ticks || [];
+    if (ticks.length === 0) {
+        alert('Nessun tick registrato: avvia prima una partita.');
+        return;
+    }
+    const payload = {
+        timestamp: new Date().toISOString(),
+        dropped_ticks: data.dropped || 0,
+        code_a: data.code_a,
+        code_b: data.code_b,
+        ticks: ticks
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `replay_lbeing_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    battleLog.textContent = `Replay scaricato: ${ticks.length} tick`;
 }
 
 // --- Lock/Unlock Editor ------------------------------------------------------------
@@ -504,6 +571,7 @@ function connect() {
         statusSpan.textContent = 'Disconnesso';
         statusSpan.className = 'status disconnected';
         disableControls();
+        clearExecLines();
         connectBtn.style.display = 'block';
     };
 
@@ -517,6 +585,9 @@ function connect() {
                 ensureTankSprites();
             }
             drawState(data.state);
+            highlightExecLines(data.lines); // P2: theater mode — riga in esecuzione
+        } else if (data.type === 'replay') {
+            downloadReplay(data);           // P1: replay JSON
         } else if (data.type === 'error') {
             showPlayerError(data.player, data.message, data.line, data.column);
         } else if (data.type === 'end_stage') {
@@ -568,6 +639,7 @@ function enableControls() {
     autoBtn.disabled = false;
     stopBtn.disabled = false;
     resetBtn.disabled = false;
+    replayBtn.disabled = false;
 
     nextBtn.onclick = () => {
         gameMessage.classList.add('hidden');
@@ -606,9 +678,12 @@ function enableControls() {
         gameMessage.classList.add('hidden');
         isRunning = false;
         unlockEditors();
+        clearExecLines();
         sendStart();
         ws.send(JSON.stringify({ action: 'stop' }));
     };
+
+    replayBtn.onclick = requestReplay;
 }
 
 function disableControls() {
@@ -616,6 +691,7 @@ function disableControls() {
     autoBtn.disabled = true;
     stopBtn.disabled = true;
     resetBtn.disabled = true;
+    replayBtn.disabled = true;
 }
 
 // --- Avvio -----------------------------------------------------------------------------------------

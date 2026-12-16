@@ -7,13 +7,16 @@ instruction: move_cmd
            | fire_cmd
            | repeat_loop
 
-// Definizioni dei comandi
-move_cmd: "move"i (NUMBER | RND)
-turn_cmd: "turn"i (direction | RND)
-fire_cmd: "fire"i
+// Definizioni dei comandi.
+// Le keyword sono terminali NOMINATI (non stringhe anonime): Lark le mantiene
+// nell'AST e così ogni istruzione ha almeno un Token con la posizione (.line),
+// utile alla modalità spia/theater che evidenzia la riga in esecuzione.
+move_cmd: MOVE_KW (NUMBER | RND)
+turn_cmd: TURN_KW (direction | RND)
+fire_cmd: FIRE_KW
 
 // Loop nidificati gestiti nativamente dalla grammatica
-repeat_loop: "repeat"i NUMBER instruction+ "endrepeat"i
+repeat_loop: REPEAT_KW NUMBER instruction+ ENDREPEAT_KW
 
 // Direzioni permesse (case insensitive grazie al flag 'i')
 direction: NORD | SUD | EST | OVEST
@@ -21,6 +24,13 @@ direction: NORD | SUD | EST | OVEST
 
 // Token di base
 NUMBER: /\d+/
+// Keyword come terminali NOMINATI: compaiono nell'AST come Token con .line/.column,
+// così anche i comandi senza argomenti (fire) hanno una posizione tracciabile.
+MOVE_KW: "move"i
+TURN_KW: "turn"i
+FIRE_KW: "fire"i
+REPEAT_KW: "repeat"i
+ENDREPEAT_KW: "endrepeat"i
 RND: "rnd"i
 NORD: "nord"i
 SUD: "sud"i
