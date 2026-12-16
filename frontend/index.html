@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L-Being — Simulatore di Battaglia</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- CodeMirror CSS (vendorizzato localmente per uso offline in aula) -->
+    <link rel="stylesheet" href="/static/assets/vendor/codemirror.min.css">
+    <link rel="stylesheet" href="/static/assets/vendor/monokai.min.css">
+    <!-- PixiJS (vendorizzato localmente) -->
+    <script src="/static/assets/vendor/pixi.min.js"></script>
+    <!-- CodeMirror JS (vendorizzato localmente) -->
+    <script src="/static/assets/vendor/codemirror.min.js"></script>
+    <!-- Mode personalizzata per il linguaggio L-Being -->
+    <script src="/static/lbeing-mode.js"></script>
+</head>
+
+<body>
+    <div id="app-container">
+        <header>
+            <h1>L-Being — Simulatore di Battaglia</h1>
+            <div id="status-bar">
+                <span id="connection-status" class="status disconnected">Disconnesso</span>
+                <span id="turn-counter">Turno: 0</span>
+                <span id="battle-log">Pronto</span>
+            </div>
+        </header>
+
+        <main id="main-layout">
+            <!-- Colonna sinistra: codice Giocatore A -->
+            <section class="code-panel" id="panel-a">
+                <div class="panel-header">
+                    <h2>Programma Giocatore A</h2>
+                    <div class="file-controls">
+                        <label for="file-a" class="file-label">Carica .lbng</label>
+                        <input type="file" id="file-a" accept=".lbng" class="file-input">
+                        <button id="save-a" class="file-label save-btn">Salva .lbng</button>
+                    </div>
+                </div>
+                <div class="examples-row">
+                    <span class="examples-label">Esempi:</span>
+                    <button class="example-btn" data-example="pattugliatore" data-player="A">Pattugliatore</button>
+                    <button class="example-btn" data-example="difensore" data-player="A">Difensore</button>
+                    <button class="example-btn" data-example="cecchino" data-player="A">Cecchino</button>
+                </div>
+                <textarea id="code-a"></textarea>
+                <div class="error-panel hidden" id="error-a"></div>
+                <div class="player-stats">
+                    <p>Stato: <span id="status-a">Vivo</span></p>
+                    <p>HP: <span class="hp-bar" id="hp-a"><span class="hp-fill"></span></span> <span id="hp-text-a">3/3</span></p>
+                    <p>Punteggio: <span id="score-a">0</span></p>
+                    <p>Vittorie: <span id="wins-a">0</span> &nbsp; Vittorie %: <span id="winrate-a">0%</span></p>
+                </div>
+            </section>
+
+            <!-- Colonna centrale: arena -->
+            <section class="arena-panel">
+                <div id="end-game-message" class="game-message hidden"></div>
+                <div id="game-canvas-container"></div>
+                <div id="controls-panel">
+                    <button id="btn-connect" class="primary">Connetti</button>
+                    <button id="btn-next" class="secondary" disabled>Passo</button>
+                    <button id="btn-auto" class="secondary" disabled>Automatico</button>
+                    <button id="btn-stop" class="danger" disabled>Ferma</button>
+                    <button id="btn-reset" class="warning" disabled>Riparti</button>
+                </div>
+            </section>
+
+            <!-- Colonna destra: codice Giocatore B -->
+            <section class="code-panel" id="panel-b">
+                <div class="panel-header">
+                    <h2>Programma Giocatore B</h2>
+                    <div class="file-controls">
+                        <label for="file-b" class="file-label">Carica .lbng</label>
+                        <input type="file" id="file-b" accept=".lbng" class="file-input">
+                        <button id="save-b" class="file-label save-btn">Salva .lbng</button>
+                    </div>
+                </div>
+                <div class="examples-row">
+                    <span class="examples-label">Esempi:</span>
+                    <button class="example-btn" data-example="pattugliatore" data-player="B">Pattugliatore</button>
+                    <button class="example-btn" data-example="difensore" data-player="B">Difensore</button>
+                    <button class="example-btn" data-example="cecchino" data-player="B">Cecchino</button>
+                </div>
+                <textarea id="code-b"></textarea>
+                <div class="error-panel hidden" id="error-b"></div>
+                <div class="player-stats">
+                    <p>Stato: <span id="status-b">Vivo</span></p>
+                    <p>HP: <span class="hp-bar" id="hp-b"><span class="hp-fill"></span></span> <span id="hp-text-b">3/3</span></p>
+                    <p>Punteggio: <span id="score-b">0</span></p>
+                    <p>Vittorie: <span id="wins-b">0</span> &nbsp; Vittorie %: <span id="winrate-b">0%</span></p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>

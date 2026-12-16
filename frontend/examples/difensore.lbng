@@ -1,0 +1,9 @@
+# Difensore: si sposta in un angolo del campo e spara a caso.
+move 3
+turn nordovest
+fire
+repeat 20
+    move 2
+    turn rnd
+    fire
+endrepeat

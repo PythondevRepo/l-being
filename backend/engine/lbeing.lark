@@ -1,0 +1,37 @@
+// Regola iniziale: un programma è una lista di istruzioni
+start: instruction+
+
+// Tipi di istruzioni supportate
+instruction: move_cmd
+           | turn_cmd
+           | fire_cmd
+           | repeat_loop
+
+// Definizioni dei comandi
+move_cmd: "move"i (NUMBER | RND)
+turn_cmd: "turn"i (direction | RND)
+fire_cmd: "fire"i
+
+// Loop nidificati gestiti nativamente dalla grammatica
+repeat_loop: "repeat"i NUMBER instruction+ "endrepeat"i
+
+// Direzioni permesse (case insensitive grazie al flag 'i')
+direction: NORD | SUD | EST | OVEST
+         | NORDEST | NORDOVEST | SUDEST | SUDOVEST
+
+// Token di base
+NUMBER: /\d+/
+RND: "rnd"i
+NORD: "nord"i
+SUD: "sud"i
+EST: "est"i
+OVEST: "ovest"i
+NORDEST: "nordest"i
+NORDOVEST: "nordovest"i
+SUDEST: "sudest"i
+SUDOVEST: "sudovest"i
+
+// Ignora commenti e spazi bianchi
+COMMENT: /#.*/
+%ignore COMMENT
+%ignore /[ \t\n\r]+/

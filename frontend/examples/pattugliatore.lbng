@@ -1,0 +1,9 @@
+# Pattugliatore: si orienta, avanza, poi pattuglia a caso sparando.
+turn sudest
+move 5
+fire
+repeat 20
+    move rnd
+    turn rnd
+    fire
+endrepeat

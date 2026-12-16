@@ -1,0 +1,19 @@
+# Cecchino: esplora le direzioni cardinali una alla volta, poi pattuglia.
+fire
+turn nord
+move 2
+fire
+turn est
+move 2
+fire
+turn sud
+move 2
+fire
+turn ovest
+move 2
+fire
+repeat 30
+    move rnd
+    turn rnd
+    fire
+endrepeat
