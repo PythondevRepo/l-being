@@ -352,6 +352,34 @@ h1 {
     overflow: hidden;
 }
 
+/* P3 — Legenda simboli dell'arena */
+#game-legend {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-muted, #999);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+}
+
+.swatch-a { background: #FF4081; }
+.swatch-b { background: #40C4FF; }
+.swatch-wall { background: #795548; }
+
 /* Controls Panel */
 #controls-panel {
     display: flex;

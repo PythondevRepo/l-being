@@ -38,9 +38,10 @@ let ws;
 let isConnected = false;
 let gameState = null;
 let editorA, editorB; // CodeMirror instances
-let tanksLayer, bulletsLayer; // livelli PixiJS persistenti
+let tanksLayer, bulletsLayer, wallsLayer; // livelli PixiJS persistenti
 const bulletPool = [];       // object pooling dei Graphics dei proiettili
 let tankSpriteA = null, tankSpriteB = null; // sprite persistenti dei tank
+let lastWallsKey = null;     // P3: cache dei muri (JSON del layout) per non ridisegnare ogni tick
 
 // DOM Elements
 const connectBtn = document.getElementById('btn-connect');
@@ -360,9 +361,12 @@ async function initPixi() {
 
     container.appendChild(app.canvas);
 
-    // Livelli: griglia (statica), tank (2 sprite persistenti), proiettili (pool)
+    // Livelli: griglia (statica), muri (statici tra i round), tank (2 sprite persistenti), proiettili (pool)
     app.stage.grid = new PIXI.Container();
     app.stage.addChild(app.stage.grid);
+
+    wallsLayer = new PIXI.Container();
+    app.stage.addChild(wallsLayer);
 
     tanksLayer = new PIXI.Container();
     app.stage.addChild(tanksLayer);
@@ -398,10 +402,34 @@ function drawGrid(cols, rows) {
 
     app.stage.grid.x = (app.screen.width - gridWidth) / 2;
     app.stage.grid.y = (app.screen.height - gridHeight) / 2;
+    wallsLayer.x = app.stage.grid.x;
+    wallsLayer.y = app.stage.grid.y;
     tanksLayer.x = app.stage.grid.x;
     tanksLayer.y = app.stage.grid.y;
     bulletsLayer.x = app.stage.grid.x;
     bulletsLayer.y = app.stage.grid.y;
+}
+
+// --- Muri / ostacoli -----------------------------------------------------------------------------
+
+function drawWalls(walls) {
+    // P3: i muri sono stabili tra i round e tra i tick della stessa partita:
+    // la cache su JSON del layout evita di ridisegnarli a ogni aggiornamento.
+    const key = JSON.stringify(walls || []);
+    if (key === lastWallsKey) return;
+    lastWallsKey = key;
+
+    wallsLayer.removeChildren();
+    if (!walls || walls.length === 0) return;
+
+    const graphics = new PIXI.Graphics();
+    graphics.beginFill(0x795548); // marrone: distinto da tank (rosa/azzurro) e proiettili (giallo/verde)
+    for (const [row, col] of walls) {
+        // Backend: x = riga, y = colonna -> PixiJS: y = verticale (riga), x = orizzontale (colonna)
+        graphics.drawRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
+    graphics.endFill();
+    wallsLayer.addChild(graphics);
 }
 
 // --- Errori di sintassi/runtime nei pannelli player ----------------------------------------------
@@ -457,6 +485,9 @@ function logBattleEvents(events) {
 // --- Rendering dello stato di gioco --------------------------------------------------------------------------
 
 function drawState(state) {
+    // P3: Muri (disegnati sotto i tank; il layer è sotto tanksLayer nell'albero Pixi)
+    drawWalls(state.walls);
+
     // Tank: due sprite persistenti, aggiornati in-place (nessuna ricreazione ogni tick)
     drawLBeing(tankSpriteA, state.lbeingA, 0xFF4081); // Rosa
     drawLBeing(tankSpriteB, state.lbeingB, 0x40C4FF); // Azzurro

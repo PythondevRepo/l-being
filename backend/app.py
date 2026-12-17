@@ -109,7 +109,9 @@ class GameSession:
         Inizializza una nuova sessione con un campo di battaglia vuoto e l'interprete condiviso.
         """
         self.session_id = uuid4().hex[:8]  # contesto nei log: correla i messaggi di una sessione
-        self.battlefield = LBeingBattleFieldWeb(dimX=40, dimY=20)
+        # P3 — il campo web ha gli ostacoli (muri) attivi: layout point-symmetric,
+        # generato una volta per sessione e stabile tra i round.
+        self.battlefield = LBeingBattleFieldWeb(dimX=40, dimY=20, with_walls=True)
         self.interpreter = get_interpreter()
         self.gen_a = None
         self.gen_b = None
